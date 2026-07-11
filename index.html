@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台风实时路径追踪系统</title>
+    <meta name="description" content="台风实时路径追踪、强度监测与路径预测系统">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============ 顶部导航 ============ -->
+<header class="topbar">
+    <div class="topbar-left">
+        <div class="typhoon-icon">
+            <svg viewBox="0 0 48 48" width="36" height="36">
+                <g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <path d="M24 24 Q24 14 34 14 Q44 14 44 24" />
+                    <path d="M24 24 Q24 34 14 34 Q4 34 4 24" />
+                    <path d="M24 24 Q34 24 34 34" />
+                    <path d="M24 24 Q14 24 14 14" />
+                    <circle cx="24" cy="24" r="3" fill="currentColor" stroke="none"/>
+                </g>
+            </svg>
+        </div>
+        <div class="typhoon-title">
+            <h1>台风 <span class="cn-name">--</span> <span class="en-name">--</span></h1>
+            <div class="typhoon-meta">
+                <span class="meta-tag">编号 --</span>
+                <span class="meta-sep">|</span>
+                <span class="meta-tag">加载中...</span>
+                <span class="meta-sep">|</span>
+                <span class="live-badge"><span class="live-dot"></span>实时追踪中</span>
+            </div>
+        </div>
+    </div>
+    <div class="topbar-right">
+        <div class="update-time">
+            <span class="label">最近更新</span>
+            <span class="value" id="updateTime">--</span>
+        </div>
+    </div>
+</header>
+
+<!-- ============ 主体内容 ============ -->
+<main class="main-content">
+
+    <!-- 地图区域 -->
+    <section class="map-section">
+        <div id="map"></div>
+
+        <!-- 地图叠加图例 -->
+        <div class="map-overlay legend-panel">
+            <h3 class="overlay-title">强度等级</h3>
+            <ul class="legend-list">
+                <li><span class="legend-dot" style="background:#4A90D9"></span>热带低压 <span class="legend-range">≤17.1 m/s</span></li>
+                <li><span class="legend-dot" style="background:#00B8D4"></span>热带风暴 <span class="legend-range">17.2–24.4</span></li>
+                <li><span class="legend-dot" style="background:#4CAF50"></span>强热带风暴 <span class="legend-range">24.5–32.6</span></li>
+                <li><span class="legend-dot" style="background:#FFB300"></span>台风 <span class="legend-range">32.7–41.4</span></li>
+                <li><span class="legend-dot" style="background:#F44336"></span>强台风 <span class="legend-range">41.5–50.9</span></li>
+                <li><span class="legend-dot" style="background:#AB47BC"></span>超强台风 <span class="legend-range">≥51.0</span></li>
+            </ul>
+        </div>
+
+        <!-- 地图叠加：当前观测 -->
+        <div class="map-overlay observation-panel">
+            <h3 class="overlay-title">当前观测</h3>
+            <div class="obs-grid">
+                <div class="obs-item">
+                    <span class="obs-label">中心位置</span>
+                    <span class="obs-value" id="obsPosition">25.5°N, 125.0°E</span>
+                </div>
+                <div class="obs-item">
+                    <span class="obs-label">最大风速</span>
+                    <span class="obs-value" id="obsWind">42 m/s</span>
+                </div>
+                <div class="obs-item">
+                    <span class="obs-label">中心气压</span>
+                    <span class="obs-value" id="obsPressure">942 hPa</span>
+                </div>
+                <div class="obs-item">
+                    <span class="obs-label">移动方向</span>
+                    <span class="obs-value" id="obsDir">北偏西</span>
+                </div>
+                <div class="obs-item">
+                    <span class="obs-label">移动速度</span>
+                    <span class="obs-value" id="obsSpeed">15 km/h</span>
+                </div>
+                <div class="obs-item">
+                    <span class="obs-label">七级风圈半径</span>
+                    <span class="obs-value" id="obsRadius7">200 km</span>
+                </div>
+            </div>
+            <div class="intensity-badge" id="intensityBadge">台风</div>
+        </div>
+
+        <!-- 我的位置面板 -->
+        <div class="map-overlay location-panel" id="locationPanel" style="display:none;">
+            <h3 class="overlay-title">📍 我的位置</h3>
+            <div class="location-content">
+                <div class="loc-item">
+                    <span class="loc-label">坐标</span>
+                    <span class="loc-value" id="userCoords">--</span>
+                </div>
+                <div class="loc-item">
+                    <span class="loc-label">距台风中心</span>
+                    <span class="loc-value" id="distanceToTyphoon">--</span>
+                </div>
+                <div class="loc-item">
+                    <span class="loc-label">相对位置</span>
+                    <span class="loc-value" id="relativePosition">--</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 缩放提示 -->
+        <div class="map-hint">滚动缩放 · 拖拽平移 · 点击节点查看详情 · 点击📍定位</div>
+    </section>
+
+    <!-- 侧边面板 -->
+    <aside class="sidebar">
+
+        <!-- 路径预报卡片 -->
+        <div class="card forecast-card">
+            <div class="card-header">
+                <h2>路径预报</h2>
+                <span class="card-subtitle">中央气象台 · CMA</span>
+            </div>
+            <div class="forecast-list" id="forecastList">
+                <!-- JS 填充 -->
+            </div>
+        </div>
+
+        <!-- 强度趋势卡片 -->
+        <div class="card chart-card">
+            <div class="card-header">
+                <h2>强度变化趋势</h2>
+                <span class="card-subtitle">风速 / 气压</span>
+            </div>
+            <div class="chart-container">
+                <canvas id="intensityChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 影响区域卡片 -->
+        <div class="card impact-card">
+            <div class="card-header">
+                <h2>影响区域预警</h2>
+                <span class="card-subtitle">未来 72 小时</span>
+            </div>
+            <div class="impact-list" id="impactList">
+                <!-- JS 填充 -->
+            </div>
+        </div>
+
+    </aside>
+</main>
+
+<!-- ============ 时间轴 ============ -->
+<section class="timeline-section">
+    <div class="timeline-controls">
+        <button class="tl-btn" id="playBtn" title="播放/暂停">
+            <svg id="playIcon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <path d="M8 5v14l11-7z"/>
+            </svg>
+            <svg id="pauseIcon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="display:none">
+                <path d="M6 4h4v16H6zM14 4h4v16h-4z"/>
+            </svg>
+        </button>
+        <span class="tl-time" id="tlTime">加载中...</span>
+        <div class="tl-speed">
+            <button class="speed-btn" data-speed="0.5">0.5×</button>
+            <button class="speed-btn active" data-speed="1">1×</button>
+            <button class="speed-btn" data-speed="2">2×</button>
+            <button class="speed-btn" data-speed="4">4×</button>
+        </div>
+    </div>
+    <div class="timeline-track" id="timelineTrack">
+        <div class="timeline-bar"></div>
+        <div class="timeline-progress" id="timelineProgress"></div>
+        <div class="timeline-thumb" id="timelineThumb"></div>
+        <div class="timeline-markers" id="timelineMarkers"></div>
+    </div>
+</section>
+
+<!-- ============ 底部 ============ -->
+<footer class="footer">
+    <div class="footer-left">
+        <span>数据来源：浙江省水利厅台风实时数据接口</span>
+    </div>
+    <div class="footer-right">
+        <span>实时数据更新 · 每3小时自动刷新</span>
+    </div>
+</footer>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<script src="js/typhoon-data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
